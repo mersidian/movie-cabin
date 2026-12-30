@@ -1,4 +1,356 @@
 <!DOCTYPE html>
-<html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>กระท่อมดูหนัง</title>
-<body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#0b0f16;color:#ece7da;font:16px sans-serif"><p>กำลังเตรียมบ้าน อีกสักครู่</p></body></html>
+<meta name="description" content="เกม 3 มิติเดินเล่นรอบกระท่อมซุงริมทะเลสาบ แล้วดู YouTube พร้อมกันกับเพื่อนบนจอในเกม">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#0b0f16">
+<meta property="og:type" content="website">
+<meta property="og:title" content="กระท่อมดูหนัง">
+<meta property="og:description" content="เดินเล่นรอบกระท่อมริมทะเลสาบตอนพลบค่ำ แล้วดู YouTube พร้อมกันกับเพื่อนบนจอในเกม">
+<meta property="og:image" content="https://mersidian.github.io/movie-cabin/media/cover.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b0f16'/%3E%3Crect x='5' y='8' width='22' height='13' fill='%23e9a23b'/%3E%3Cpath d='M9 25h14' stroke='%23ece7da' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{ /* หน้าจอเกมคอนโซลยุค 2000: ภาพ 3 มิติเต็มจอ ตัวอักษรเหลี่ยม แผงทึบตัดมุม สีเน้นสีเดียวคือเหลืองอำพันของไฟตะเกียง */
+  --ink:#ece7da; --dim:#9ea8b4; --panel:rgba(11,15,22,.88); --deep:#0b0f16; --line:rgba(236,231,218,.3); --amber:#e9a23b;
+  --font:"Chakra Petch","Leelawadee UI","Thonburi",system-ui,sans-serif; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--deep);color:var(--ink);font:500 15px/1.5 var(--font);overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit;border-radius:0}
+button{cursor:pointer}
+[hidden]{display:none!important}
+h1,h2{margin:0;font-weight:700;text-wrap:balance}
+.btn{min-height:40px;padding:0 14px;border:1px solid var(--line);background:var(--panel);font-weight:600;clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px)}
+.btn:active{background:#1c2432}
+.btn.go{background:var(--amber);border-color:var(--amber);color:#1a1206}
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink)}
+a.btn.go{color:#1a1206}
+.btn:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--amber)}
+.go:focus-visible{box-shadow:inset 0 0 0 2px #1a1206}
+.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+/* ตัวเล่น YouTube วางอยู่หลังผ้าใบของเกม แล้วเกมเจาะช่องโปร่งตรงจอให้มองทะลุ ตอนขยายจอจะยกขึ้นมาอยู่หน้าเกมให้แตะได้ */
+#ytLayer{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:#000}
+#ytLayer.front{z-index:3;background:transparent}
+#ytLayer.off{visibility:hidden}
+#ytBox{position:absolute;left:0;top:0;width:854px;height:480px;transform-origin:0 0;background:#000;will-change:transform}
+#ytLayer.front #ytBox{pointer-events:auto;box-shadow:0 0 0 1px var(--line),0 10px 30px rgba(0,0,0,.6)}
+#ytHost{position:absolute;inset:0}
+#ytHost>*{display:block;width:100%;height:100%;border:0}
+#view{position:fixed;inset:0;z-index:1}
+#gl{width:100%;height:100%;display:block;touch-action:none}
+#vid{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+#tags{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.tag{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:3px}
+.tag b{font:600 13px var(--font);white-space:nowrap;text-shadow:0 1px 0 #000,0 0 4px #000}
+.tag b::before{content:"";display:inline-block;width:8px;height:8px;margin-right:5px;background:var(--c,#fff);box-shadow:0 0 0 1px #000}
+.tag i{font-style:normal;font-size:13px;background:var(--panel);border:1px solid var(--line);padding:2px 8px;max-width:200px;overflow-wrap:anywhere;text-align:center}
+</style>
+<div id="ytLayer" class="off"><div id="ytBox"><div id="ytHost"></div></div></div>
+<div id="view"><canvas id="gl" aria-label="ภาพในเกม"></canvas><div id="tags"></div></div>
+<video id="vid" playsinline webkit-playsinline preload="auto"></video>
+
+<style>
+.entry{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:18px 16px 20px;background:linear-gradient(rgba(11,15,22,0) 28%,rgba(11,15,22,.86))}
+.entry h1{font-size:clamp(36px,10vw,64px);line-height:1.08;text-shadow:0 2px 0 rgba(0,0,0,.6)}
+.entry .sub{margin:6px 0 0;max-width:30em;text-shadow:0 1px 2px #000}
+.box{width:100%;max-width:420px;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--amber);padding:14px;display:flex;flex-direction:column;gap:10px}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--dim)}
+.field input,.field textarea{background:var(--deep);border:1px solid var(--line);padding:9px 10px;font-size:16px;color:var(--ink);width:100%}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.sw{width:38px;height:38px;border:2px solid rgba(0,0,0,.55);padding:0}
+.sw[aria-pressed="true"]{border-color:var(--ink)}
+.keys{font-size:12.5px;color:var(--dim);margin:0}
+@media (min-width:820px){.entry{flex-direction:row;align-items:flex-end;justify-content:space-between;padding:36px 44px 40px}}
+</style>
+<div class="entry" id="entry">
+  <div>
+    <h1>กระท่อมดูหนัง</h1>
+    <p class="sub">เดินเล่นรอบกระท่อมริมทะเลสาบตอนพลบค่ำ แล้วนั่งดู YouTube พร้อมกันกับเพื่อน</p>
+  </div>
+  <form class="box" id="entryForm">
+    <label class="field" for="nick">ชื่อผู้เล่น
+      <input id="nick" maxlength="16" autocomplete="off" placeholder="เช่น ต้นข้าว">
+    </label>
+    <div class="field">สีเสื้อ
+      <div class="swatches" id="swatches"></div>
+    </div>
+    <button class="btn go" id="enterBtn" type="submit" disabled>กำลังโหลดฉาก</button>
+    <p class="keys">มือถือ: จอยซ้ายเดิน ลากจอเพื่อหันมอง แตะของเพื่อใช้<br>คอม: W A S D เดิน ลากเมาส์หันมอง กด E ใช้ของใกล้ตัว</p>
+    <p class="keys" id="roomNote">ส่งลิงก์ของหน้านี้ให้เพื่อน คนที่มีลิงก์จะเข้าบ้านหลังเดียวกัน</p>
+    <p class="keys" id="glErr" hidden>อุปกรณ์นี้เปิดภาพ 3 มิติไม่ได้ ลองเปิดด้วยเบราว์เซอร์อื่นหรืออัปเดตเบราว์เซอร์</p>
+  </form>
+</div>
+
+<style>
+.bar{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:8px;padding:8px 10px;pointer-events:none}
+.bar>*{pointer-events:auto}
+.mark{font-weight:700;font-size:15px;padding:5px 10px 5px 8px;background:var(--panel);border-left:3px solid var(--amber);white-space:nowrap}
+#who,#invite{min-height:30px;font-size:13px;padding:0 10px}
+.bar .sp{flex:1}
+.tabs{position:fixed;top:54px;right:0;z-index:5;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.tabs .btn{min-width:96px;text-align:left;border-right:0;clip-path:polygon(7px 0,100% 0,100% 100%,0 100%,0 7px)}
+</style>
+<div class="bar">
+  <span class="mark">กระท่อมดูหนัง</span>
+  <button class="btn" id="who" type="button" hidden>เล่นคนเดียว</button>
+  <span class="sp"></span>
+  <button class="btn" id="invite" type="button" hidden>ชวนเพื่อน</button>
+</div>
+<div class="tabs" id="tabs" hidden>
+  <button class="btn" data-open="pRemote" type="button">รีโมต</button>
+  <button class="btn" data-open="pTube" type="button">YouTube</button>
+  <button class="btn" data-open="pDecor" type="button">แต่งบ้าน</button>
+  <button class="btn" data-open="pHelp" type="button">วิธีเล่น</button>
+</div>
+
+<style>
+.hud{position:fixed;left:0;right:0;bottom:0;z-index:4;pointer-events:none}
+.hud>*{pointer-events:auto}
+#joy{position:absolute;left:14px;bottom:68px;width:112px;height:112px;border-radius:50%;background:rgba(11,15,22,.42);border:1px solid var(--line);touch-action:none}
+#knob{position:absolute;left:36px;top:36px;width:40px;height:40px;border-radius:50%;background:var(--ink);opacity:.8;pointer-events:none}
+.react{position:absolute;right:10px;bottom:66px;display:grid;grid-template-columns:repeat(3,44px);gap:5px}
+.react .btn{height:44px;padding:0;display:grid;place-items:center}
+.chat{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:6px}
+.chat input{flex:1;min-width:0;height:44px;border:1px solid var(--line);background:var(--panel);padding:0 12px;font-size:16px}
+.chat .btn{min-height:44px}
+.ctx{position:absolute;left:0;right:0;bottom:190px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:0 16px;pointer-events:none}
+.ctx>*{pointer-events:auto}
+.key{display:inline-grid;place-items:center;min-width:22px;height:22px;margin-right:8px;border:1px solid currentColor;font-size:12px}
+#log{position:absolute;left:14px;bottom:250px;max-width:min(78%,380px);display:flex;flex-direction:column;gap:3px;pointer-events:none}
+#log div{background:var(--panel);padding:3px 9px;font-size:14px;overflow-wrap:anywhere;width:fit-content;border-left:3px solid var(--c,var(--line))}
+#toast{position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:9;background:var(--ink);color:var(--deep);padding:7px 14px;font-weight:600;max-width:86%;text-align:center}
+.fly{position:fixed;bottom:190px;z-index:6;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--amber);animation:rise 2.6s ease-out forwards}
+.fly .ic{width:36px;height:36px;filter:drop-shadow(0 1px 0 #000)}
+.fly small{font:600 12px var(--font);color:var(--ink);background:var(--panel);padding:0 6px}
+@keyframes rise{from{transform:translateY(0);opacity:1}to{transform:translateY(-44vh);opacity:0}}
+@media (min-width:720px){.ctx{bottom:126px}#log{bottom:140px}.chat{left:50%;right:auto;width:440px;transform:translateX(-50%)}}
+/* ตอนขยายจอ YouTube: เก็บจอยกับปุ่มอารมณ์ไว้ก่อน ให้ตัวเล่นมีที่ */
+body.ytfront #joy,body.ytfront .react{display:none}
+body.ytfront .ctx{bottom:62px}
+</style>
+<div class="hud" id="hud" hidden>
+  <div id="log" aria-live="polite"></div>
+  <div class="ctx">
+    <button class="btn go" id="ctxA" type="button" hidden></button>
+    <button class="btn" id="ctxZoom" type="button" hidden>ขยายจอ</button>
+    <button class="btn" id="unmute" type="button" hidden>แตะเพื่อเปิดเสียง</button>
+    <button class="btn go" id="ctxPlay" type="button" hidden></button>
+    <a class="btn go" id="ctxYt" target="_blank" rel="noopener noreferrer" hidden>เปิด YouTube</a>
+  </div>
+  <div id="joy" hidden><div id="knob"></div></div>
+  <div class="react" id="react">
+    <button class="btn" type="button" data-e="0" aria-label="หัวเราะ"><svg class="ic"><use href="#i0"/></svg></button>
+    <button class="btn" type="button" data-e="1" aria-label="ชอบมาก"><svg class="ic"><use href="#i1"/></svg></button>
+    <button class="btn" type="button" data-e="2" aria-label="ตกใจ"><svg class="ic"><use href="#i2"/></svg></button>
+    <button class="btn" type="button" data-e="3" aria-label="เยี่ยม"><svg class="ic"><use href="#i3"/></svg></button>
+    <button class="btn" type="button" data-e="4" aria-label="ง่วง"><svg class="ic"><use href="#i4"/></svg></button>
+    <button class="btn" type="button" id="popBtn" aria-label="ปาป๊อปคอร์นใส่จอ"><svg class="ic"><use href="#i5"/></svg></button>
+  </div>
+  <form class="chat" id="chatForm">
+    <input id="chatIn" maxlength="120" autocomplete="off" placeholder="พิมพ์คุยกับเพื่อน" aria-label="ข้อความแชต">
+    <button class="btn go" type="submit">ส่ง</button>
+  </form>
+</div>
+<div id="toast" hidden role="status"></div>
+
+<style>
+.panel{position:fixed;z-index:8;left:8px;right:8px;bottom:8px;max-height:66%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--amber);padding:14px;display:flex;flex-direction:column;gap:11px}
+.panel header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.panel h2{font-size:18px}
+.x{width:40px;height:40px;border:1px solid var(--line);background:transparent;font-size:18px;line-height:1}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.note{font-size:13px;color:var(--dim);margin:0}
+.panel ul{margin:0;padding-left:18px}
+.panel li{margin:2px 0}
+#mvSeek{width:100%;accent-color:var(--amber)}
+#mvTime{font-variant-numeric:tabular-nums;color:var(--dim)}
+#ytOpen{flex:1 1 170px}
+.fld{height:40px;background:var(--deep);border:1px solid var(--line);padding:0 10px;font-size:16px;color:var(--ink);min-width:0;width:100%}
+.row .fld{flex:1 1 150px;width:auto}
+.ic.out{width:14px;height:14px;margin-left:6px;stroke-width:2.2;flex:none}
+.panel h3{font-size:15px;font-weight:600;color:var(--dim);margin:4px 0 0}
+.tform{display:flex;flex-direction:column;gap:6px}
+.feed{display:flex;flex-direction:column;gap:6px}
+.clip{background:var(--deep);border-left:3px solid var(--line);padding:8px 10px;display:grid;grid-template-columns:112px 1fr;gap:4px 10px;align-items:start;overflow-wrap:anywhere}
+.clip img{grid-row:1/3;width:112px;aspect-ratio:16/9;object-fit:cover;background:#000;display:block}
+.clip b,.clip small{grid-column:2}
+.clip .row{grid-column:1/-1}
+details summary{cursor:pointer;font-weight:600;color:var(--dim);padding:4px 0}
+details[open] summary{margin-bottom:6px}
+details{display:flex;flex-direction:column;gap:6px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.chk input{width:20px;height:20px;accent-color:var(--amber)}
+.clip.now{border-left-color:var(--amber)}
+.clip b{font-weight:600}
+.clip small{font-size:12px;color:var(--dim)}
+.clip .btn{min-height:36px;padding:0 11px;font-size:14px}
+.clip .btn:disabled{opacity:.55}
+.g4{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;background:#2a5560;padding:8px;max-width:360px}
+.g4 button{aspect-ratio:1;border-radius:50%;border:0;background:var(--deep);padding:0}
+.g4 .r{background:#c0562f} .g4 .y{background:#d9b24a}
+.gb{display:flex;flex-direction:column;gap:6px}
+.gb article{background:var(--deep);border-left:3px solid var(--line);padding:6px 10px;overflow-wrap:anywhere}
+.gb b{color:var(--amber)}
+.gb time{font-size:12px;color:var(--dim);margin-left:6px}
+.chip[aria-pressed="true"]{border-color:var(--amber);color:var(--amber)}
+.dot{display:inline-block;width:10px;height:10px;margin-right:8px;vertical-align:middle;box-shadow:0 0 0 1px #000}
+@media (min-width:720px){.panel{left:auto;right:16px;bottom:70px;width:380px;max-height:calc(100% - 190px)}}
+</style>
+
+<section class="panel" id="pRemote" hidden aria-labelledby="hRemote">
+  <header><h2 id="hRemote">รีโมต</h2><button class="x" data-close type="button" aria-label="ปิด">×</button></header>
+  <div><strong id="mvTitle">สัญญาณทดสอบ</strong> <span id="mvTime"></span></div>
+  <div class="row" id="ytRow" hidden>
+    <a class="btn" id="ytOpen" target="_blank" rel="noopener noreferrer">เปิดในแอป YouTube ที่ 00:00</a>
+    <button class="btn" id="ytCopy" type="button">คัดลอกลิงก์</button>
+  </div>
+  <input class="fld" id="ytUrl" type="text" readonly hidden aria-label="ลิงก์คลิปที่เวลานี้">
+  <input id="mvSeek" type="range" min="0" max="600" step="1" value="0" aria-label="เลื่อนเวลาหนัง">
+  <div class="row">
+    <button class="btn" id="mvBack" type="button">ถอย 10 วิ</button>
+    <button class="btn go" id="mvPlay" type="button">เล่น</button>
+    <button class="btn" id="mvFwd" type="button">ข้าม 10 วิ</button>
+    <button class="btn" id="mvZoom" type="button">ขยายจอ</button>
+  </div>
+  <form class="row" id="ytAtForm" hidden><input class="fld" id="ytAt" inputmode="text" autocomplete="off" placeholder="ไปที่เวลา เช่น 12:30" aria-label="ไปที่เวลา"><button class="btn" type="submit">ไป</button></form>
+  <p class="note" id="mvHint">กดเล่น หยุด หรือเลื่อนเวลา ทุกคนในเกมจะเปลี่ยนตามพร้อมกัน ทั้งจอในบ้านและจอกลางแจ้ง</p>
+  <div class="row">
+    <button class="btn" id="srcTube" type="button">เลือกคลิป YouTube</button>
+    <button class="btn" id="srcDemo" type="button">ฉายสัญญาณทดสอบ</button>
+    <button class="btn" id="srcFile" type="button">เปิดไฟล์ในเครื่อง</button>
+  </div>
+  <input id="fileIn" type="file" accept="video/*" hidden>
+  <p class="note" id="mvNote">เลือกคลิป YouTube แล้วกดเล่น คลิปจะขึ้นจอในเกมของทุกคนพร้อมกัน เปิดไฟล์ในเครื่อง: ทุกคนเลือกไฟล์หนังชื่อเดียวกันในเครื่องตัวเอง แล้วเวลาจะตรงกัน</p>
+</section>
+
+<section class="panel" id="pTube" hidden aria-labelledby="hTube">
+  <header><h2 id="hTube">YouTube</h2><button class="x" data-close type="button" aria-label="ปิด">×</button></header>
+  <form class="row" id="tqForm">
+    <input class="fld" id="tqIn" inputmode="search" enterkeyhint="search" autocomplete="off" maxlength="120" placeholder="ค้นหาวิดีโอ" aria-label="คำค้นหา">
+    <button class="btn go" id="tqFind" type="submit" hidden>ค้น</button>
+    <a class="btn" id="tqGo" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/">ค้นใน YouTube<svg class="ic out" aria-hidden="true"><use href="#iOut"/></svg></a>
+  </form>
+  <p class="note" id="tqNote" role="status"></p>
+  <div class="feed" id="tRes" hidden></div>
+  <form class="tform" id="ytForm">
+    <input class="fld" id="ytIn" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="หรือวางลิงก์ YouTube" aria-label="ลิงก์ YouTube">
+    <div class="row"><input class="fld" id="ytName" maxlength="80" autocomplete="off" placeholder="ชื่อคลิป ไม่ใส่ก็ได้" aria-label="ชื่อคลิป"><button class="btn go" type="submit">ดูด้วยกัน</button></div>
+  </form>
+  <p class="note" id="ytNote" role="status"></p>
+  <h3>คลิปล่าสุดของบ้าน</h3>
+  <div class="feed" id="feed"></div>
+  <div class="row">
+    <a class="btn" id="tHome" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/">หน้าฟีดของฉัน<svg class="ic out" aria-hidden="true"><use href="#iOut"/></svg></a>
+    <a class="btn" id="tSubs" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/feed/subscriptions">ช่องที่ติดตาม<svg class="ic out" aria-hidden="true"><use href="#iOut"/></svg></a>
+  </div>
+  <p class="note">หน้าฟีดส่วนตัวเปิดในแอปหรือแท็บ YouTube เจอคลิปแล้วกดแชร์ เลือกคัดลอกลิงก์ แล้วกลับมาวางด้านบน</p>
+  <details id="tSet">
+    <summary>ตั้งค่าการค้นหาในเกม</summary>
+    <p class="note">การค้นหาและรายการยอดนิยมในเกมใช้คีย์ YouTube Data API ของคุณเอง สร้างได้ฟรีใน Google Cloud Console วิธีทำอยู่ในไฟล์ README ของที่เก็บโค้ด โควตาตั้งต้นค้นได้ราว 100 ครั้งต่อวัน</p>
+    <form class="tform" id="keyForm">
+      <input class="fld" id="keyIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="วางคีย์ YouTube Data API" aria-label="คีย์ YouTube Data API">
+      <label class="chk"><input id="keyShare" type="checkbox"> ให้เพื่อนในบ้านนี้ใช้คีย์นี้ค้นได้ด้วย</label>
+      <div class="row"><button class="btn go" type="submit">บันทึกคีย์</button><button class="btn" id="keyClear" type="button">ลบคีย์</button></div>
+    </form>
+    <p class="note" id="keyNote" role="status"></p>
+  </details>
+</section>
+
+<section class="panel" id="pGame" hidden aria-labelledby="hGame">
+  <header><h2 id="hGame">เรียงสี่</h2><button class="x" data-close type="button" aria-label="ปิด">×</button></header>
+  <div id="gStatus">ตาสีแดงอิฐ</div>
+  <div class="g4" id="g4"></div>
+  <div class="row"><button class="btn" id="gReset" type="button">เริ่มกระดานใหม่</button></div>
+  <p class="note">แตะช่องเพื่อหย่อนเม็ด สลับกันคนละตา ใครเรียงได้สี่เม็ดก่อนชนะ</p>
+</section>
+
+<section class="panel" id="pBook" hidden aria-labelledby="hBook">
+  <header><h2 id="hBook">สมุดเยี่ยมบ้าน</h2><button class="x" data-close type="button" aria-label="ปิด">×</button></header>
+  <form class="field" id="gbForm">
+    <label for="gbText">ฝากข้อความไว้ให้คนที่มาทีหลัง</label>
+    <textarea id="gbText" rows="2" maxlength="140"></textarea>
+    <div class="row"><button class="btn go" type="submit">ลงชื่อในสมุด</button><span class="note" id="gbNote"></span></div>
+  </form>
+  <div class="gb" id="gbList"><p class="note">ยังไม่มีใครเขียน เป็นคนแรกได้เลย</p></div>
+</section>
+
+<section class="panel" id="pDecor" hidden aria-labelledby="hDecor">
+  <header><h2 id="hDecor">แต่งบ้าน</h2><button class="x" data-close type="button" aria-label="ปิด">×</button></header>
+  <div>เลือกของ แล้วแตะพื้นตรงที่อยากวาง วางนอกบ้านก็ได้</div>
+  <div class="row" id="dItems"></div>
+  <div class="row"><button class="btn" id="dRot" type="button">หมุนของที่เลือก</button><button class="btn chip" id="dLights" type="button" aria-pressed="true">ไฟราวในบ้าน</button></div>
+  <div>สีย้อมผนังซุง</div><div class="swatches" id="dWall"></div>
+  <div>ลายพรม</div><div class="swatches" id="dRug"></div>
+  <p class="note" id="dNote">กำลังโหลดบ้านที่บันทึกไว้</p>
+</section>
+
+<section class="panel" id="pHelp" hidden aria-labelledby="hHelp">
+  <header><h2 id="hHelp">วิธีเล่น</h2><button class="x" data-close type="button" aria-label="ปิด">×</button></header>
+  <ul>
+    <li>มือถือ: จอยซ้ายเดิน ลากจอเพื่อหันมอง</li>
+    <li>คอม: W A S D เดิน ลูกศรซ้ายขวาหัน ลากเมาส์หันมอง กด E ใช้ของใกล้ตัว</li>
+    <li>นั่งได้ที่โซฟา เบาะ ม้านั่งหน้าบ้าน ขอนไม้ลานดูหนัง รอบกองไฟ และปลายท่าน้ำ</li>
+    <li>แตะจอหนังเพื่อเปิดรีโมต โต๊ะกลมในบ้านมีเกมเรียงสี่ โต๊ะมุมห้องมีสมุดเยี่ยมบ้าน</li>
+    <li>ป้ายไม้ตรงทางแยกบอกทางไปท่าน้ำและลานดูหนัง</li>
+  </ul>
+  <h2>ดู YouTube ด้วยกัน</h2>
+  <ul>
+    <li>กดแท็บ YouTube ค้นหาหรือวางลิงก์ แล้วกดดูด้วยกัน จากนั้นกดเล่นในรีโมต คลิปจะขึ้นบนจอในบ้านและจอกลางแจ้งของทุกคน</li>
+    <li>เล่น หยุด และเลื่อนเวลาในรีโมต ทุกคนเปลี่ยนตามพร้อมกัน เวลาอาจคลาดกันราวหนึ่งถึงสองวินาที</li>
+    <li>คลิปจะเริ่มเล่นเมื่อจออยู่ในสายตาของคุณ ถ้ากำลังอยู่ที่อื่นจะมีปุ่มบอกว่ากำลังฉาย กดแล้วตัวเล่นจะขึ้นมาให้ดู เริ่มแล้วเดินไปไหนเสียงก็เล่นต่อ</li>
+    <li>ถ้าภาพไม่ขึ้นหรือไม่มีเสียง กดขยายจอ แล้วแตะที่ตัวเล่น YouTube หนึ่งครั้ง เบราว์เซอร์มือถือบางตัวต้องให้แตะเองก่อนถึงจะยอมเล่นมีเสียง</li>
+    <li>ตัวเล่นเป็นของ YouTube เอง จึงมีโฆษณาและปุ่มของ YouTube ตามปกติ บางคลิปเจ้าของไม่เปิดให้เล่นนอก YouTube ในกรณีนั้นใช้ปุ่มเปิดในแอป YouTube ซึ่งเปิดคลิปที่เวลาเดียวกับเพื่อน</li>
+    <li>เดินห่างจากจอกลางแจ้งเสียงจะเบาลง</li>
+    <li>เปิดไฟล์ในเครื่อง: ทุกคนต้องมีไฟล์เดียวกันและเลือกเอง เกมซิงก์เวลาให้</li>
+  </ul>
+  <h2>ชวนเพื่อน</h2>
+  <ul>
+    <li>กดปุ่มชวนเพื่อนมุมขวาบนเพื่อคัดลอกลิงก์ของบ้านหลังนี้ คนที่มีลิงก์เข้าได้เลย ไม่ต้องสมัครอะไร</li>
+    <li>ลิงก์คือกุญแจบ้าน ข้อความในบ้านเข้ารหัสด้วยรหัสในลิงก์ ส่งให้เฉพาะคนที่อยากให้เข้า</li>
+    <li>ข้อมูลของบ้าน เช่น การแต่งบ้าน สมุดเยี่ยม และรายการคลิป ฝากไว้กับตัวกลางสาธารณะที่ไม่รับประกันว่าจะเก็บตลอดไป เครื่องของสมาชิกจะช่วยจำสำเนาไว้</li>
+  </ul>
+</section>
+
+<section class="panel" id="pWho" hidden aria-labelledby="hWho">
+  <header><h2 id="hWho">ผู้เล่นในเกม</h2><button class="x" data-close type="button" aria-label="ปิด">×</button></header>
+  <div id="roster"></div>
+  <p class="note" id="whoNote"></p>
+  <div class="row"><button class="btn go" id="invite2" type="button">คัดลอกลิงก์ชวนเพื่อน</button><button class="btn" id="newRoom" type="button">สร้างบ้านหลังใหม่</button></div>
+  <input class="fld" id="inviteUrl" type="text" readonly hidden aria-label="ลิงก์ของบ้านหลังนี้">
+  <p class="note" id="newNote" hidden>บ้านหลังใหม่จะว่างเปล่าและมีลิงก์ใหม่ บ้านหลังนี้ยังอยู่ กลับมาได้ด้วยลิงก์เดิม กดปุ่มอีกครั้งเพื่อยืนยัน</p>
+</section>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i0" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M7.5 10.2q1.5-2.2 3 0M13.5 10.2q1.5-2.2 3 0M7.4 13.4h9.2q-.6 4.6-4.6 4.6t-4.6-4.6z"/></symbol>
+  <symbol id="i1" viewBox="0 0 24 24"><path d="M12 20C5 14.2 4 10.2 6.5 7.6 9 5.4 11.2 7 12 9c.8-2 3-3.6 5.5-1.4C20 10.2 19 14.2 12 20z"/></symbol>
+  <symbol id="i2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.6 9.4v.9M15.4 9.4v.9M7.4 7.4l2-1M16.6 7.4l-2-1"/><ellipse cx="12" cy="15.4" rx="2.1" ry="2.7"/></symbol>
+  <symbol id="i3" viewBox="0 0 24 24"><path d="M7.2 11v8.5H4.4V11zM7.2 11.4l3.3-6.6c1.5 0 2.4 1.1 2.1 2.5l-.6 2.9h5c1.3 0 2.2 1.1 1.9 2.4l-1.1 5.3c-.2 1-1.1 1.6-2.1 1.6H7.2"/></symbol>
+  <symbol id="i4" viewBox="0 0 24 24"><path d="M5 6.5h8l-8 9h8M14.5 13h4.5l-4.5 5h4.5"/></symbol>
+  <symbol id="iOut" viewBox="0 0 24 24"><path d="M13 5h6v6M19 5l-8 8M17 14v5H5V7h5"/></symbol>
+  <symbol id="i5" viewBox="0 0 24 24"><path d="M5.8 11.4l2.2 9.2h8l2.2-9.2M5.8 11.4l1.6 1.6 1.6-1.6 1.5 1.6 1.5-1.6 1.5 1.6 1.5-1.6 1.6 1.6 1.6-1.6"/><circle cx="8.3" cy="6.8" r="2"/><circle cx="12.2" cy="4.9" r="2.1"/><circle cx="15.9" cy="7" r="2"/></symbol>
+</defs></svg>
+
+<!-- แก้ไฟล์ใน js/ แล้วให้เพิ่มเลขหลัง ?v= ด้วย เบราว์เซอร์ของเพื่อนจะได้โหลดไฟล์ใหม่ทันที -->
+<script src="vendor/three.min.js"></script>
+<script src="vendor/paho-mqtt.min.js"></script>
+<script src="js/tex.js?v=1"></script>
+<script src="js/build.js?v=1"></script>
+<script src="js/world.js?v=1"></script>
+<script src="js/people.js?v=1"></script>
+<script src="js/net.js?v=1"></script>
+<script src="js/yt.js?v=1"></script>
+<script src="js/app.js?v=1"></script>
+</body>
+</html>

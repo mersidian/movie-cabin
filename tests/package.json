@@ -1,0 +1,9 @@
+{
+  "name": "movie-cabin-tests",
+  "private": true,
+  "description": "ตัวกลางจำลองสำหรับชุดทดสอบในเครื่อง",
+  "dependencies": {
+    "aedes": "^0.51.3",
+    "ws": "^8.18.0"
+  }
+}

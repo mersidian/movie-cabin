@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset="utf-8"><title>net test</title>
+<script src="../vendor/paho-mqtt.min.js"></script><script src="../js/net.js"></script>
+<script>
+window.log = []; window.snaps = {};
+window.go = async (room, relay) => { window.net = await CB.net.open({ room, relays: Array.isArray(relay) ? relay : [relay || 'ws://localhost:1884/mqtt'], onStatus: s => { window.st = s; } });
+  net.onPeers(ch => { window.log.push({ j: ch.joined.map(p => p.peer), l: ch.left.map(p => p.peer), u: ch.updated.length }); window.peersNow = ch.peers; }); return net.peer; };
+window.watch = name => { window.snaps[name] = []; net.doc(name).onSnapshot(s => window.snaps[name].push({ e: s.exists, c: s.metadata.fromCache, v: s.data() })); };
+</script>
