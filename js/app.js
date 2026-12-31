@@ -23,6 +23,9 @@ clockCheck(); setTimeout(clockCheck, 15000);
 { let last = Date.now(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - last > 300000) { last = Date.now(); clockCheck(); } }); } // กลับมาที่แท็บหลังหายไปนาน: เช็กนาฬิกาอีกรอบ
 // รหัสห้องอยู่หลัง # ในลิงก์ (ไม่ถูกส่งไปที่เซิร์ฟเวอร์ไหน) คนที่เปิดลิงก์เดียวกันอยู่บ้านเดียวกัน ถ้าเปิดมาโดยไม่มีรหัสจะสร้างบ้านใหม่ให้
 const QS = new URLSearchParams(location.search), DEV = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+/* ?nogl=1 คือโหมดตรวจระบบ: เกมทำงานครบทุกอย่างยกเว้นไม่วาดภาพ 3 มิติ และมีกรอบข้อความบอกสถานะการเชื่อมต่อกับตัวเล่น YouTube
+   ใช้ตรวจบนเว็บจริงจากเครื่องที่เปิดภาพ 3 มิติไม่ได้ (เช่นเบราว์เซอร์อัตโนมัติ) ต่อด้วย &auto=ชื่อ,x,z,มุม เพื่อเข้าเกมและยืนตรงจุดที่กำหนดได้เลย */
+const NOGL = QS.get('nogl') === '1', TEST = DEV || NOGL;
 const roomIn = h => { const m = /[#&]r=([a-z0-9]{6,40})/i.exec(h); return m ? m[1].toLowerCase() : ''; };
 const FROM_LINK = !!roomIn(location.hash);
 const ROOM = (() => {
@@ -91,7 +94,7 @@ $('roomNote').textContent = FROM_LINK ? 'คุณกำลังเข้าบ
 
 function init() {
   let renderer, W;
-  try { renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, alpha: true, powerPreference: 'high-performance' }); renderer.setPixelRatio(1); W = CB.buildWorld(renderer, $('vid')); }
+  try { renderer = NOGL ? { setPixelRatio() {}, setSize() {}, render() {}, shadowMap: {} } : new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, alpha: true, powerPreference: 'high-performance' }); renderer.setPixelRatio(1); W = CB.buildWorld(renderer, $('vid')); }
   catch (e) { $('glErr').hidden = false; $('enterBtn').textContent = 'เปิดฉากไม่ได้'; if (window.console) console.error(e); return; }
   const video = $('vid'), wrap = $('view'), { scene, camera, SCREEN, OUT, SEATS, OBST } = W;
   let zoom = false, room = null, db = null;
@@ -331,7 +334,7 @@ function init() {
   const WEBKIT = (DEV && QS.get('webkit') === '1') || (/AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\/|OPR\/|SamsungBrowser|Android/.test(navigator.userAgent));
   let ytErr = 0, ytErrFor = '', ytErrAt = 0, ytAsk = '', ytMake = 0, ytTries = 0, ytAskAt = 0, ytCueT = -1, ytStart = 0, ytNeedTap = false, ytMutedByRule = false, ytLocalPause = false, ytFront = false;
   let ytLead = 0.3, ytLoadLead = 0.8, ytPend = 0, ytPendAt = 0; // ระยะเผื่อเวลาที่ตัวเล่นใช้ตอนเลื่อนหรือโหลด ปรับตามที่วัดได้จริง
-  let ytHold = false, ytSeenFrac = 0, ytLiveJump = false;                  // ytHold: บ้านกำลังฉายแต่เครื่องนี้ยังไม่เริ่ม เพราะยังไม่ได้มองจอ
+  let ytHold = false, ytSeenFrac = 0, ytLiveJump = false, ytBlockedN = 0;                  // ytHold: บ้านกำลังฉายแต่เครื่องนี้ยังไม่เริ่ม เพราะยังไม่ได้มองจอ
   let ytLastSeek = 0, ytSeekTries = 0, ytLastPd = 0, ytVol = -1, ytMetaAt = 0, ytShown = '', ytIsLive = false, ytEndT = 0, ytNagAt = 0, insideNow = true;
   const ytOn = () => movie.k === 'yt' && !ytErr && YT.ready() && YT.id() === movie.src;
   const ytErrText = c => (c === 101 || c === 150 ? 'เจ้าของคลิปนี้ไม่เปิดให้เล่นนอก YouTube' : c === 100 ? 'ไม่พบคลิปนี้ อาจถูกลบหรือเป็นคลิปส่วนตัว' : c === 2 ? 'ลิงก์คลิปไม่ถูกต้อง' : c === 5 ? 'เครื่องนี้เล่นคลิปนี้ในเกมไม่ได้' : c === 153 ? 'YouTube ไม่รับการเล่นจากหน้านี้ ลองเปิดเกมจากที่อยู่เว็บจริง ไม่ใช่จากไฟล์ในเครื่อง' : c === -1 ? 'โหลดตัวเล่น YouTube ไม่ได้ ลองเช็กอินเทอร์เน็ตหรือปิดตัวบล็อกโฆษณา แล้วกดเล่นอีกครั้ง' : 'ตัวเล่น YouTube แจ้งข้อผิดพลาด ' + c);
@@ -423,7 +426,7 @@ function init() {
     if (movie.k !== 'yt' || !movie.p || !ytOn() || ytLocalPause || ytNeedTap) return;
     if (!ytMutedByRule && !YT.muted()) { ytMutedByRule = true; ytTries = 2; ytAskAt = performance.now(); YT.mute(); if (!ytIsLive) YT.seek(moviePos() + ytLead); YT.play(); }
     else ytNeedTap = true;
-    drawYtCtx();
+    ytBlockedN++; drawYtCtx();
   });
   setInterval(() => {
     if (movie.k !== 'yt') return; syncYt(false); grabMeta();
@@ -446,10 +449,22 @@ function init() {
     drawYtCtx();
   });
   // ช่องมองสถานะสำหรับการทดสอบในเครื่องเท่านั้น (เปิดเฉพาะเมื่อรันที่ localhost)
-  if (DEV) window.__dbg = { movie: () => movie, pos: moviePos, me, skew: () => skew, names: () => [...avatars.values()].map(a => a.name), open: openPanel, decor: () => decor, game: () => game,
+  if (TEST) window.__dbg = { movie: () => movie, pos: moviePos, me, skew: () => skew, names: () => [...avatars.values()].map(a => a.name), open: openPanel, decor: () => decor, game: () => game,
     yt: () => ({ err: ytErr, needTap: ytNeedTap, muted: ytMutedByRule, localPause: ytLocalPause, front: ytFront, shown: ytShown, hold: ytHold, seen: ytSeenFrac, live: ytIsLive, tries: ytTries, seekTries: ytSeekTries, lead: ytLead, loadLead: ytLoadLead }),
     hole: () => ({ in: W.screens.in.material === W.holeMat, out: W.screens.out.material === W.holeMat }),
     go: (x, z, yaw, pitch) => { if (me.seat >= 0) stand(); me.x = x; me.z = z; me.yaw = yaw; me.pitch = pitch || 0; me.gy = W.groundH(x, z); } };
+  if (NOGL) { // กรอบสถานะของโหมดตรวจระบบ
+    const pre = document.createElement('pre'); pre.id = 'dbg'; pre.setAttribute('aria-label', 'สถานะสำหรับตรวจระบบ');
+    pre.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:20;margin:0;padding:6px 8px;max-width:calc(100vw - 12px);white-space:pre-wrap;word-break:break-all;font:11px/1.35 ui-monospace,monospace;color:#9fe3a1;background:rgba(0,0,0,.78);pointer-events:none';
+    document.body.appendChild(pre);
+    setInterval(() => {
+      const rdy = YT.ready();
+      pre.textContent = JSON.stringify({ net: { up: online(), relay: netSt.relay, fails: netSt.fails, peers: [...avatars.values()].map(a => a.name) },
+        movie: { k: movie.k, src: movie.src, p: movie.p, pos: +moviePos().toFixed(1), dur: movie.dur, name: movie.name, by: movie.by },
+        yt: { ready: rdy, state: rdy ? YT.state() : null, time: +YT.time().toFixed(1), off: rdy ? +(YT.time() - moviePos()).toFixed(2) : null, dur: +YT.duration().toFixed(1), muted: YT.muted(), err: ytErr, hold: ytHold, needTap: ytNeedTap, localPause: ytLocalPause, mutedByRule: ytMutedByRule, front: ytFront, shown: ytShown, seen: +ytSeenFrac.toFixed(2), live: ytIsLive, lead: +ytLead.toFixed(2), loadLead: +ytLoadLead.toFixed(2), blocked: ytBlockedN, title: YT.meta().title },
+        skew, hidden: document.hidden, joined: me.joined });
+    }, 500);
+  }
   /* วางกรอบตัวเล่นให้ทับจอในฉาก: หามุมทั้งสี่ของจอบนหน้าจอ แล้วบิดกรอบให้ตรง ถ้ามองไม่เห็นหน้าจอ (อยู่หลังกล้องหรือหันหลังให้) ก็ซ่อน */
   const yc = [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()], vpm = new THREE.Matrix4();
   let ytW = 0, ytH = 0, ytTf = '';
@@ -949,7 +964,7 @@ function init() {
   function start() {
     restoreMovie();
     $('enterBtn').disabled = false; $('enterBtn').textContent = 'เริ่มเกม';
-    const auto = DEV && QS.get('auto'); // ใช้ตอนทดสอบในเครื่องเท่านั้น: เข้าเกมเองตามชื่อและตำแหน่งที่กำหนด
+    const auto = TEST && QS.get('auto'); // ใช้ตอนทดสอบเท่านั้น: เข้าเกมเองตามชื่อและตำแหน่งที่กำหนด
     if (auto) { const a = auto.split(','); $('nick').value = a[0] || 'ทดสอบ'; if (a.length > 3 && W.inWorld(+a[1], +a[2])) { me.x = +a[1]; me.z = +a[2]; me.yaw = +a[3] || 0; collide(); me.gy = W.groundH(me.x, me.z); } enter(); }
     connect();
     if (document.fonts && document.fonts.load) document.fonts.load('600 38px "Chakra Petch"').then(() => W.drawSigns()).catch(() => {});
