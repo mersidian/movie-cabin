@@ -7,7 +7,8 @@
 'use strict';
 const CB = window.CB = window.CB || {};
 const enc = new TextEncoder(), dec = new TextDecoder();
-const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+// ตัวที่สามใช้พอร์ต 443 เผื่อเครือข่ายที่บล็อกพอร์ตอื่น (เช่น Wi-Fi ที่ทำงานหรือโรงเรียน) ตัวไหนต่อไม่ติดก็ไม่เป็นไร ระบบใช้ตัวที่ต่อได้
+const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt'];
 const ABC = 'abcdefghijkmnpqrstuvwxyz23456789';
 const rid = n => { const a = crypto.getRandomValues(new Uint8Array(n)); let s = ''; for (const x of a) s += ABC[x % 32]; return s; };
 const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
@@ -38,7 +39,7 @@ async function open(opt) {
   const snapshot = () => { const l = []; for (const p of peers.values()) if (p.pub) l.push(p.pub); return l; }; // คนที่ยังไม่ประกาศตัวไม่นับ
   const emit = (joined, left, updated) => { const ch = { peers: snapshot(), joined, left, updated }; for (const cb of peerCbs) { try { cb(ch); } catch (e) { if (window.console) console.error(e); } } };
   const relayNames = () => links.filter(l => l.up).map(l => l.host).join(' และ ');
-  const status = () => { const up = anyUp(); try { onStatus({ up, relay: relayNames(), peers: snapshot().length, fails: up ? 0 : Math.min(...links.map(l => l.fails)) }); } catch (e) {} };
+  const status = () => { const up = anyUp(); try { onStatus({ up, relay: relayNames(), peers: snapshot().length, fails: up ? 0 : Math.min(...links.map(l => l.fails)), links: links.map(l => ({ host: l.host, up: l.up })) }); } catch (e) {} };
   const put = (l, suffix, bytes, retained) => { try { const m = new Paho.Message(bytes); m.destinationName = base + '/' + suffix; m.qos = 0; m.retained = !!retained; l.client.send(m); return true; } catch (e) { return false; } };
   // ส่งไปทุกตัวกลางที่ต่ออยู่ (หรือเฉพาะตัวที่ระบุ) เข้ารหัสครั้งเดียว
   async function send(suffix, obj, retained, only) {

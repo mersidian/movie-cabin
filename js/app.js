@@ -337,7 +337,7 @@ function init() {
   let ytHold = false, ytSeenFrac = 0, ytLiveJump = false, ytBlockedN = 0;                  // ytHold: บ้านกำลังฉายแต่เครื่องนี้ยังไม่เริ่ม เพราะยังไม่ได้มองจอ
   let ytLastSeek = 0, ytSeekTries = 0, ytLastPd = 0, ytVol = -1, ytMetaAt = 0, ytShown = '', ytIsLive = false, ytEndT = 0, ytNagAt = 0, insideNow = true;
   const ytOn = () => movie.k === 'yt' && !ytErr && YT.ready() && YT.id() === movie.src;
-  const ytErrText = c => (c === 101 || c === 150 ? 'เจ้าของคลิปนี้ไม่เปิดให้เล่นนอก YouTube' : c === 100 ? 'ไม่พบคลิปนี้ อาจถูกลบหรือเป็นคลิปส่วนตัว' : c === 2 ? 'ลิงก์คลิปไม่ถูกต้อง' : c === 5 ? 'เครื่องนี้เล่นคลิปนี้ในเกมไม่ได้' : c === 153 ? 'YouTube ไม่รับการเล่นจากหน้านี้ ลองเปิดเกมจากที่อยู่เว็บจริง ไม่ใช่จากไฟล์ในเครื่อง' : c === -1 ? 'โหลดตัวเล่น YouTube ไม่ได้ ลองเช็กอินเทอร์เน็ตหรือปิดตัวบล็อกโฆษณา แล้วกดเล่นอีกครั้ง' : 'ตัวเล่น YouTube แจ้งข้อผิดพลาด ' + c);
+  const ytErrText = c => (c === 101 || c === 150 ? 'คลิปนี้เล่นในเกมไม่ได้ เจ้าของอาจไม่เปิดให้เล่นนอก YouTube หรือ YouTube ไม่ยอมให้เครื่องนี้เล่น' : c === 100 ? 'ไม่พบคลิปนี้ อาจถูกลบหรือเป็นคลิปส่วนตัว' : c === 2 ? 'ลิงก์คลิปไม่ถูกต้อง' : c === 5 ? 'เครื่องนี้เล่นคลิปนี้ในเกมไม่ได้' : c === 153 ? 'YouTube ไม่รับการเล่นจากหน้านี้ ลองเปิดเกมจากที่อยู่เว็บจริง ไม่ใช่จากไฟล์ในเครื่อง' : c === -1 ? 'โหลดตัวเล่น YouTube ไม่ได้ ลองเช็กอินเทอร์เน็ตหรือปิดตัวบล็อกโฆษณา แล้วกดเล่นอีกครั้ง' : 'ตัวเล่น YouTube แจ้งข้อผิดพลาด ' + c);
   function ytFail(c) { ytErr = c || -2; ytErrFor = movie.src; ytErrAt = performance.now(); ytFront = false; if (me.joined && movie.k === 'yt') toast(ytErrText(ytErr)); drawRemote(); }
   function setFront(v) { v = !!v && ytOn(); if (ytFront === v) return; ytFront = v; if (v) closePanel(); drawRemote(); }
   function syncYt(changed) {
@@ -459,7 +459,7 @@ function init() {
     document.body.appendChild(pre);
     setInterval(() => {
       const rdy = YT.ready();
-      pre.textContent = JSON.stringify({ net: { up: online(), relay: netSt.relay, fails: netSt.fails, peers: [...avatars.values()].map(a => a.name) },
+      pre.textContent = JSON.stringify({ net: { up: online(), relay: netSt.relay, fails: netSt.fails, links: (netSt.links || []).map(l => l.host + (l.up ? ' ok' : ' x')), peers: [...avatars.values()].map(a => a.name) },
         movie: { k: movie.k, src: movie.src, p: movie.p, pos: +moviePos().toFixed(1), dur: movie.dur, name: movie.name, by: movie.by },
         yt: { ready: rdy, state: rdy ? YT.state() : null, time: +YT.time().toFixed(1), off: rdy ? +(YT.time() - moviePos()).toFixed(2) : null, dur: +YT.duration().toFixed(1), muted: YT.muted(), err: ytErr, hold: ytHold, needTap: ytNeedTap, localPause: ytLocalPause, mutedByRule: ytMutedByRule, front: ytFront, shown: ytShown, seen: +ytSeenFrac.toFixed(2), live: ytIsLive, lead: +ytLead.toFixed(2), loadLead: +ytLoadLead.toFixed(2), blocked: ytBlockedN, title: YT.meta().title },
         skew, hidden: document.hidden, joined: me.joined });
@@ -711,7 +711,7 @@ function init() {
   function pubPose() { if (!room || !me.joined) return; const p = [r2(me.x), r2(me.z), r2(me.yaw)], s = JSON.stringify(p) + me.seat; if (s !== lastPose) { lastPose = s; pub({ p, s: me.seat }); } }
   setInterval(pubPose, 100);
   function pubAll() { lastPose = ''; const patch = { n: me.name, c: me.color, p: [r2(me.x), r2(me.z), r2(me.yaw)], s: me.seat }; if (movie.rev) patch.mv = movie; if (game.rev) patch.g = game; pub(patch); }
-  let netSt = { up: false, relay: '', fails: 0 }, netDead = false;
+  let netSt = { up: false, relay: '', fails: 0, links: [] }, netDead = false;
   const online = () => !!(room && room.connected());
   function drawWho() { $('who').textContent = online() ? 'ผู้เล่น ' + ((me.joined ? 1 : 0) + avatars.size) : netDead || netSt.fails > 1 ? 'ออฟไลน์' : 'กำลังเชื่อม'; if (panel === 'pWho') drawRoster(); }
   function drawRoster() {
@@ -719,9 +719,11 @@ function init() {
     const row = (name, color, you) => { const d = document.createElement('div'), dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = color; d.appendChild(dot); d.appendChild(document.createTextNode(name + (you ? ' (คุณ)' : ''))); box.appendChild(d); };
     if (me.joined) row(me.name, me.color, true);
     for (const a of avatars.values()) row(a.name, a.color, false);
+    // บอกด้วยว่าตัวกลางตัวไหนต่อไม่ติด เวลาเพื่อนมองไม่เห็นกันจะได้รู้ว่าเครือข่ายของใครบล็อกอะไร
+    const down = (netSt.links || []).filter(l => !l.up).map(l => l.host), miss = down.length ? ' (ต่อไม่ติด: ' + down.join(', ') + ')' : '';
     $('whoNote').textContent = netDead ? 'เบราว์เซอร์นี้เชื่อมกับเพื่อนไม่ได้ ลองเปิดด้วยเบราว์เซอร์รุ่นใหม่ เดินเล่นคนเดียวได้ตามปกติ'
-      : online() ? 'เชื่อมแล้วผ่าน ' + netSt.relay + ' ข้อความในบ้านเข้ารหัสด้วยรหัสในลิงก์ คนที่ไม่มีลิงก์อ่านไม่ได้'
-      : 'ยังเชื่อมกับเพื่อนไม่ได้ ระบบจะลองใหม่เอง ระหว่างนี้เดินเล่นคนเดียวได้';
+      : online() ? 'เชื่อมแล้วผ่าน ' + netSt.relay + miss + ' ข้อความในบ้านเข้ารหัสด้วยรหัสในลิงก์ คนที่ไม่มีลิงก์อ่านไม่ได้'
+      : 'ยังเชื่อมกับเพื่อนไม่ได้ ระบบจะลองใหม่เอง ระหว่างนี้เดินเล่นคนเดียวได้ เครือข่ายนี้อาจบล็อกการเชื่อมต่อ ลองสลับระหว่าง Wi-Fi กับเน็ตมือถือดู';
   }
   // ลิงก์ของบ้านหลังนี้: ที่อยู่ของหน้าเว็บตามด้วยรหัสห้อง ใครมีลิงก์ก็เข้าบ้านเดียวกันได้
   const inviteLink = () => location.origin + location.pathname + '#r=' + ROOM;
